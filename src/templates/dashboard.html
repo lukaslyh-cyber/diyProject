@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 技术洞察报告工具</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v=20260618-polish">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-block">
+      <p class="eyebrow">AI Weekly Digest</p>
+      <h1>AI 技术洞察报告工具</h1>
+    </div>
+    <section class="tab-strip header-tabs" aria-label="页面分区">
+      <button class="tab-button{% if active_tab == 'insights' %} is-active{% endif %}" type="button" data-tab-trigger="insights">洞察系统</button>
+      <button class="tab-button{% if active_tab == 'settings' %} is-active{% endif %}" type="button" data-tab-trigger="settings">配置中心</button>
+    </section>
+    <form method="post" action="{{ url_for('run_digest') }}" class="run-box">
+      <label class="inline-check">
+        <input type="checkbox" name="send_email">
+        <span>生成后发送邮件</span>
+      </label>
+      <button class="primary-button" type="submit">生成报告</button>
+    </form>
+  </header>
+
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      <div class="notice-wrap">
+        {% for message in messages %}
+          <div class="notice">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="page-shell">
+    <section class="tab-panel{% if active_tab == 'reports' %} is-active{% endif %}" data-tab-panel="reports">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Reports</p>
+          <h2>最新 2 份 HTML 报告</h2>
+        </div>
+        <div class="heading-actions">
+          {% if run_log %}
+            <div class="log-hover" tabindex="0">
+              <button class="log-trigger" type="button">运行日志</button>
+              <pre class="run-log">{{ run_log }}</pre>
+            </div>
+          {% endif %}
+          <span class="count">{{ latest_reports|length }} 份</span>
+        </div>
+      </div>
+
+      {% if latest_reports %}
+        <div class="accordion-list">
+          {% for report in latest_reports %}
+            <details class="report-accordion" data-report-item {% if loop.first %}open{% endif %}>
+              <summary>
+                <div class="summary-main">
+                  <span class="pill">{{ report.kind }}</span>
+                  <h3>{{ report.display_name }}</h3>
+                  <p>{{ report.modified }} · {{ report.size }}</p>
+                </div>
+                <span class="accordion-actions">
+                  <a class="ghost-button" href="{{ report.url }}" target="_blank" rel="noreferrer">新窗口打开</a>
+                </span>
+              </summary>
+              <div class="report-preview">
+                <iframe
+                  title="{{ report.display_name }}"
+                  src="{{ report.url }}"
+                  loading="{% if loop.first %}eager{% else %}lazy{% endif %}">
+                </iframe>
+              </div>
+            </details>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <h3>还没有报告</h3>
+          <p>保存配置后即可生成第一份 HTML 洞察报告。</p>
+        </div>
+      {% endif %}
+
+    </section>
+
+    <section class="tab-panel{% if active_tab == 'insights' %} is-active{% endif %}" data-tab-panel="insights">
+      <div class="section-heading insight-heading">
+        <div>
+          <p class="eyebrow">Insight System</p>
+          <h2>AI for 软件工程洞察库</h2>
+        </div>
+        <div class="heading-actions">
+          <button class="ghost-button" type="button" data-tab-trigger="settings">配置网站源</button>
+          <form method="post" action="{{ url_for('refresh_insights') }}">
+            <button class="primary-button" type="submit">刷新洞察库</button>
+          </form>
+          <span class="count">{{ insight.stats.events }} 个事件</span>
+        </div>
+      </div>
+
+      <div class="insight-stat-grid" aria-label="洞察系统统计">
+        <div class="stat-tile"><span>事件</span><strong>{{ insight.stats.events }}</strong></div>
+        <div class="stat-tile"><span>文章</span><strong>{{ insight.stats.articles }}</strong></div>
+        <div class="stat-tile"><span>来源</span><strong>{{ insight.stats.sources }}</strong></div>
+        <div class="stat-tile"><span>预警</span><strong>{{ insight.stats.alerts }}</strong></div>
+        <div class="stat-tile"><span>报告</span><strong>{{ insight.stats.reports }}</strong></div>
+      </div>
+
+      <form method="get" action="{{ url_for('dashboard') }}" class="insight-filter-bar">
+        <input type="hidden" name="tab" value="insights">
+        <label>
+          <span>关键词</span>
+          <input type="text" name="insight_query" value="{{ insight.filters.query }}" placeholder="搜索事件标题或摘要">
+        </label>
+        <label>
+          <span>主题</span>
+          <select name="insight_topic">
+            <option value="">全部主题</option>
+            {% for topic in insight.topic_options %}
+              <option value="{{ topic.value }}" {% if insight.filters.topic == topic.value %}selected{% endif %}>{{ topic.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          <span>等级</span>
+          <select name="insight_grade">
+            <option value="">全部等级</option>
+            {% for grade in insight.grade_options %}
+              <option value="{{ grade }}" {% if insight.filters.grade == grade %}selected{% endif %}>{{ grade }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="primary-button" type="submit">检索</button>
+      </form>
+
+      <div class="insight-layout">
+        <section class="insight-main">
+          <div class="panel-heading">
+            <h3>事件卡片</h3>
+            <span>{{ insight.events|length }} 条</span>
+          </div>
+
+          {% if insight.events %}
+            <div class="event-list">
+              {% for event in insight.events %}
+                <article class="event-card" data-event-card="{{ event.id }}">
+                  <div class="event-card-head">
+                    <div class="grade-badge grade-{{ event.grade|lower }}">{{ event.grade }}</div>
+                    <div class="event-title-block">
+                      <h3>{{ event.title }}</h3>
+                      <p>{{ event.summary }}</p>
+                    </div>
+                    <div class="score-block">
+                      <strong>{{ "%.1f"|format(event.total_score) }}</strong>
+                      <span>总分</span>
+                    </div>
+                  </div>
+
+                  <div class="event-meta-row">
+                    <span>{{ event.topic }} / {{ event.subtopic }}</span>
+                    <span>{{ event.automation_level or "L1" }}</span>
+                    <span>{{ event.engineering_stage or "discussion" }}</span>
+                    <span>{{ event.first_seen_at }} 首次发现</span>
+                  </div>
+
+                  <div class="score-grid">
+                    <div><span>新颖性</span><strong>{{ "%.0f"|format(event.scores.novelty) }}</strong></div>
+                    <div><span>可信度</span><strong>{{ "%.0f"|format(event.scores.credibility) }}</strong></div>
+                    <div><span>影响力</span><strong>{{ "%.0f"|format(event.scores.impact) }}</strong></div>
+                    <div><span>相关度</span><strong>{{ "%.0f"|format(event.scores.relevance) }}</strong></div>
+                  </div>
+
+                  {% if event.articles %}
+                    <div class="source-list">
+                      <h4>证据来源</h4>
+                      {% for article in event.articles %}
+                        <a href="{{ article.url }}" target="_blank" rel="noreferrer">
+                          <span>{{ article.source_name or article.source_type }}</span>
+                          <strong>{{ article.title }}</strong>
+                          <em>{{ article.published_at }}</em>
+                        </a>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+
+                  <div class="event-actions">
+                    <button class="ghost-button" type="button" data-deep-dive="{{ event.id }}">生成深挖</button>
+                    <button class="ghost-button" type="button" data-feedback="track" data-target="{{ event.id }}">继续跟踪</button>
+                    <button class="ghost-button" type="button" data-feedback="useful" data-target="{{ event.id }}">有用</button>
+                    <button class="ghost-button danger-lite" type="button" data-feedback="noise" data-target="{{ event.id }}">噪音</button>
+                    <span class="feedback-state" data-feedback-state="{{ event.id }}">
+                      {% if event.feedback %}
+                        已反馈：{% for key, value in event.feedback.items() %}{{ key }} {{ value }}{% if not loop.last %}，{% endif %}{% endfor %}
+                      {% endif %}
+                    </span>
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty-state">
+              <h3>暂无事件</h3>
+              <p>点击“刷新洞察库”会用本地 mock 数据跑通 MVP 流水线。</p>
+            </div>
+          {% endif %}
+        </section>
+
+        <aside class="insight-side">
+          <section class="side-panel">
+            <div class="panel-heading">
+              <h3>专题深挖</h3>
+              <span>按事件生成</span>
+            </div>
+            <pre class="deep-dive-box" data-deep-dive-output>选择一条事件后点击“生成深挖”。</pre>
+          </section>
+
+          <section class="side-panel">
+            <div class="panel-heading">
+              <h3>最新系统报告</h3>
+              <a class="ghost-button compact-button" href="{{ url_for('export_latest_insight_report') }}">导出 HTML</a>
+            </div>
+            {% if insight.latest_report_html %}
+              <div class="markdown-box">{{ insight.latest_report_html|safe }}</div>
+            {% else %}
+              <p class="muted-copy">暂无系统报告。</p>
+            {% endif %}
+          </section>
+
+          <section class="side-panel">
+            <div class="panel-heading">
+              <h3>本地预警</h3>
+              <span>{{ insight.alerts|length }} 条</span>
+            </div>
+            {% if insight.alerts %}
+              <div class="alert-list">
+                {% for alert in insight.alerts %}
+                  <div class="alert-item severity-{{ alert.severity }}">
+                    <strong>{{ alert.title }}</strong>
+                    <p>{{ alert.message }}</p>
+                    <span>{{ alert.severity_label }} · {{ alert.created_at[:16].replace("T", " ") }}</span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="muted-copy">暂无预警。</p>
+            {% endif %}
+          </section>
+
+          <section class="side-panel">
+            <div class="panel-heading">
+              <h3>来源健康</h3>
+              <span>{{ insight.sources|length }} 个</span>
+            </div>
+            {% if insight.sources %}
+              <div class="source-health-list">
+                {% for source in insight.sources %}
+                  <div>
+                    <strong>{{ source.name }}</strong>
+                    <span>{{ source.health_label }} · {{ source.source_type_label }} · 可信度 {{ "%.0f"|format(source.trust_score) }}</span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="muted-copy">暂无来源数据。</p>
+            {% endif %}
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section class="tab-panel{% if active_tab == 'settings' %} is-active{% endif %}" data-tab-panel="settings">
+      <div class="section-heading settings-heading">
+        <div>
+          <p class="eyebrow">Settings</p>
+          <h2>运行配置</h2>
+        </div>
+        <span class="config-badge">本地配置已启用</span>
+      </div>
+
+      <form method="post" action="{{ url_for('update_config') }}" class="config-form">
+        <div class="settings-stack">
+          <div class="settings-group-title">
+            <div>
+              <p class="eyebrow">Collection</p>
+              <h3>采集源配置</h3>
+            </div>
+            <span>上方开关控制下方对应采集栏目是否参与刷新。</span>
+          </div>
+
+          <fieldset class="settings-panel source-scope-panel">
+            <legend>数据源与查询范围</legend>
+            <p class="panel-note">这里控制本次刷新会使用哪些来源；统一查询词会同时作用于网站数据源、arXiv 和 Hacker News。</p>
+            <div class="source-scope-grid">
+              <div class="source-toggle-panel">
+                <span class="field-label">启用采集源</span>
+                <div class="source-switch-list">
+                  <label class="source-switch-card">
+                    <input type="checkbox" name="enable_rss" {% if cfg.enable_rss %}checked{% endif %}>
+                    <strong>网站数据源（RSS）</strong>
+                    <span>控制下方“网站数据源”表格。</span>
+                  </label>
+                  <label class="source-switch-card">
+                    <input type="checkbox" name="enable_arxiv" {% if cfg.enable_arxiv %}checked{% endif %}>
+                    <strong>论文源（arXiv）</strong>
+                    <span>控制下方“论文源”栏目。</span>
+                  </label>
+                  <label class="source-switch-card">
+                    <input type="checkbox" name="enable_hackernews" {% if cfg.enable_hackernews %}checked{% endif %}>
+                    <strong>社区源（Hacker News）</strong>
+                    <span>控制下方“社区源”栏目。</span>
+                  </label>
+                </div>
+              </div>
+              <div class="query-field field-card">
+                <span class="field-label">统一查询词</span>
+                <p class="field-help">一行可以写多个词；系统会拆分匹配，用于所有启用采集源。</p>
+                <textarea name="search_queries" rows="4">{{ search_text }}</textarea>
+              </div>
+              <div class="number-setting-grid field-card">
+                <label>
+                  <span>回溯天数</span>
+                  <input type="number" name="days_back" min="1" max="30" value="{{ cfg.days_back }}">
+                </label>
+                <label>
+                  <span>单专栏上限</span>
+                  <input type="number" name="max_news_per_category" min="1" max="100" value="{{ cfg.max_news_per_category }}">
+                </label>
+                <label>
+                  <span>总新闻上限</span>
+                  <input type="number" name="max_total_news" min="1" max="1000" value="{{ cfg.max_total_news }}">
+                </label>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="settings-panel source-table-panel">
+            <legend>网站数据源（RSS）</legend>
+            <p class="panel-note">只有在“启用采集源”中勾选“网站数据源（RSS）”时，这张表才会参与洞察系统刷新。每行的“洞察系统”开关用于决定该 RSS 是否进入洞察库。</p>
+            <div class="rss-source-table-wrap">
+              <table class="rss-source-table" data-rss-list>
+                <thead>
+                  <tr>
+                    <th>名称</th>
+                    <th>RSS URL</th>
+                    <th>洞察系统</th>
+                    <th>来源类型</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for feed in rss_feeds %}
+                    <tr class="rss-source-row">
+                      <td><input type="text" name="rss_feed_name" value="{{ feed.get('name', '') }}"></td>
+                      <td><input type="text" name="rss_feed_url" value="{{ feed.get('url', '') }}"></td>
+                      <td>
+                        <input type="hidden" name="rss_feed_insight_enabled" value="{{ 'true' if feed.get('insight_enabled', True) else 'false' }}">
+                        <label class="inline-check table-check">
+                          <input type="checkbox" data-rss-insight-toggle {% if feed.get('insight_enabled', True) %}checked{% endif %}>
+                          <span>启用</span>
+                        </label>
+                      </td>
+                      <td>
+                        <select name="rss_feed_insight_source_type">
+                          {% for source_type, label in insight_source_types %}
+                            <option value="{{ source_type }}" {% if feed.get('insight_source_type', 'unknown') == source_type %}selected{% endif %}>{{ label }}</option>
+                          {% endfor %}
+                        </select>
+                      </td>
+                      <td><button class="icon-button" type="button" data-remove-rss title="删除数据源">×</button></td>
+                    </tr>
+                  {% endfor %}
+                  {% if not rss_feeds %}
+                    <tr class="rss-source-row">
+                      <td><input type="text" name="rss_feed_name" value=""></td>
+                      <td><input type="text" name="rss_feed_url" value=""></td>
+                      <td>
+                        <input type="hidden" name="rss_feed_insight_enabled" value="true">
+                        <label class="inline-check table-check">
+                          <input type="checkbox" data-rss-insight-toggle checked>
+                          <span>启用</span>
+                        </label>
+                      </td>
+                      <td>
+                        <select name="rss_feed_insight_source_type">
+                          {% for source_type, label in insight_source_types %}
+                            <option value="{{ source_type }}" {% if source_type == "unknown" %}selected{% endif %}>{{ label }}</option>
+                          {% endfor %}
+                        </select>
+                      </td>
+                      <td><button class="icon-button" type="button" data-remove-rss title="删除数据源">×</button></td>
+                    </tr>
+                  {% endif %}
+                </tbody>
+              </table>
+            </div>
+            <button class="ghost-button source-add-button" type="button" data-add-rss>添加网站数据源</button>
+          </fieldset>
+
+          <div class="setting-card-grid source-detail-grid">
+          <fieldset class="settings-panel linked-source-panel">
+            <legend>论文源（arXiv）</legend>
+            <p class="panel-note">受“启用采集源”中的“论文源（arXiv）”控制。</p>
+            <label>
+              <span>分类</span>
+              <textarea name="arxiv_categories" rows="5">{{ arxiv_text }}</textarea>
+            </label>
+            <label>
+              <span>最大论文数</span>
+              <input type="number" name="arxiv_max_results" min="1" max="300" value="{{ cfg.arxiv_max_results }}">
+            </label>
+          </fieldset>
+
+          <fieldset class="settings-panel linked-source-panel">
+            <legend>社区源（Hacker News）</legend>
+            <p class="panel-note">受“启用采集源”中的“社区源（Hacker News）”控制。</p>
+            <label>
+              <span>最低 points</span>
+              <input type="number" name="hackernews_min_points" min="0" value="{{ cfg.hackernews_min_points }}">
+            </label>
+            <label>
+              <span>热门 stories points</span>
+              <input type="number" name="hackernews_top_min_points" min="0" value="{{ cfg.hackernews_top_min_points }}">
+            </label>
+            <label>
+              <span>每次查询数量</span>
+              <input type="number" name="hackernews_hits_per_query" min="1" max="100" value="{{ cfg.hackernews_hits_per_query }}">
+            </label>
+          </fieldset>
+          </div>
+
+          <div class="settings-group-title service-group-title">
+            <div>
+              <p class="eyebrow">Services</p>
+              <h3>外部服务配置</h3>
+            </div>
+            <span>模型和邮件不参与采集源开关，只影响摘要生成和发送能力。</span>
+          </div>
+
+          <div class="setting-card-grid service-card-grid">
+          <fieldset class="settings-panel service-panel">
+            <legend>模型 API</legend>
+            <p class="panel-note">填写你自己的 API Key、Base URL 和模型名称，配置只保存到本机项目 .env。留空 API Key 会保留已有值；不填写也可以继续使用洞察系统的本地规则能力。</p>
+            <label>
+              <span>模型 API Key{% if has_model_api_key %}<b>已配置</b>{% endif %}</span>
+              <input type="password" name="model_api_key" placeholder="留空保留当前本地 Key">
+            </label>
+            <label>
+              <span>API Base URL</span>
+              <input type="text" name="model_base_url" value="{{ cfg.anthropic_base_url }}" placeholder="可选：兼容 Anthropic/Claude 风格接口">
+            </label>
+            <label>
+              <span>模型名称</span>
+              <input type="text" name="model_name" value="{{ cfg.claude_model }}">
+            </label>
+          </fieldset>
+
+          <fieldset class="settings-panel service-panel">
+            <legend>邮件</legend>
+            <p class="panel-note">仅用于生成报告后的邮件发送，不影响洞察库刷新。</p>
+            <label>
+              <span>SMTP Host</span>
+              <input type="text" name="smtp_host" value="{{ cfg.smtp_host }}">
+            </label>
+            <label>
+              <span>SMTP Port</span>
+              <input type="number" name="smtp_port" min="1" value="{{ cfg.smtp_port }}">
+            </label>
+            <label>
+              <span>SMTP User</span>
+              <input type="email" name="smtp_user" value="{{ cfg.smtp_user }}">
+            </label>
+            <label>
+              <span>SMTP Password{% if has_smtp_password %}<b>已配置</b>{% endif %}</span>
+              <input type="password" name="smtp_password" placeholder="留空保留现有值">
+            </label>
+            <label>
+              <span>发件人</span>
+              <input type="email" name="email_from" value="{{ cfg.email_from }}">
+            </label>
+            <label>
+              <span>收件人</span>
+              <input type="email" name="email_to" value="{{ cfg.email_to }}">
+            </label>
+          </fieldset>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="primary-button" type="submit">保存配置</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const triggers = [...document.querySelectorAll("[data-tab-trigger]")];
+      const panels = [...document.querySelectorAll("[data-tab-panel]")];
+      const switchTab = (tabName) => {
+        triggers.forEach((button) => {
+          button.classList.toggle("is-active", button.dataset.tabTrigger === tabName);
+        });
+        panels.forEach((panel) => {
+          panel.classList.toggle("is-active", panel.dataset.tabPanel === tabName);
+        });
+      };
+
+      triggers.forEach((button) => {
+        button.addEventListener("click", () => switchTab(button.dataset.tabTrigger));
+      });
+
+      const deepDiveOutput = document.querySelector("[data-deep-dive-output]");
+      document.querySelectorAll("[data-deep-dive]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const eventId = button.dataset.deepDive;
+          button.disabled = true;
+          if (deepDiveOutput) {
+            deepDiveOutput.textContent = "正在生成专题深挖...";
+          }
+          try {
+            const response = await fetch(`/api/events/${eventId}/deep-dive`, { method: "POST" });
+            const payload = await response.json();
+            if (!response.ok) {
+              throw new Error(payload.error || "生成失败");
+            }
+            if (deepDiveOutput) {
+              deepDiveOutput.textContent = payload.markdown || "暂无深挖内容。";
+            }
+          } catch (error) {
+            if (deepDiveOutput) {
+              deepDiveOutput.textContent = `生成失败：${error.message}`;
+            }
+          } finally {
+            button.disabled = false;
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-feedback]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const eventId = button.dataset.target;
+          const feedbackType = button.dataset.feedback;
+          const state = document.querySelector(`[data-feedback-state="${eventId}"]`);
+          button.disabled = true;
+          try {
+            const response = await fetch("/api/feedback", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                target_type: "event",
+                target_id: eventId,
+                feedback_type: feedbackType,
+              }),
+            });
+            const payload = await response.json();
+            if (!response.ok) {
+              throw new Error(payload.error || "保存失败");
+            }
+            if (state) {
+              state.textContent = `已记录：${feedbackType}`;
+            }
+          } catch (error) {
+            if (state) {
+              state.textContent = `反馈失败：${error.message}`;
+            }
+          } finally {
+            button.disabled = false;
+          }
+        });
+      });
+
+      document.querySelectorAll(".report-accordion summary a").forEach((link) => {
+        link.addEventListener("click", (event) => event.stopPropagation());
+      });
+
+      const rssTable = document.querySelector("[data-rss-list]");
+      const rssBody = rssTable?.querySelector("tbody");
+      const addRssButton = document.querySelector("[data-add-rss]");
+      const sourceTypeOptions = {{ insight_source_types|tojson }};
+      const buildSourceTypeOptions = () => sourceTypeOptions
+        .map(([value, label]) => `<option value="${value}"${value === "unknown" ? " selected" : ""}>${label}</option>`)
+        .join("");
+      const bindInsightToggle = (checkbox) => {
+        checkbox.addEventListener("change", () => {
+          const hidden = checkbox.closest(".rss-source-row").querySelector('input[name="rss_feed_insight_enabled"]');
+          hidden.value = checkbox.checked ? "true" : "false";
+        });
+      };
+      const bindRemoveButton = (button) => {
+        button.addEventListener("click", () => {
+          const rows = [...rssBody.querySelectorAll(".rss-source-row")];
+          if (rows.length <= 1) {
+            rows[0].querySelectorAll("input").forEach((input) => {
+              if (input.name === "rss_feed_insight_enabled") {
+                input.value = "true";
+              } else {
+                input.value = "";
+              }
+            });
+            rows[0].querySelector('[data-rss-insight-toggle]').checked = true;
+            rows[0].querySelector('select[name="rss_feed_insight_source_type"]').value = "unknown";
+            return;
+          }
+          button.closest(".rss-source-row").remove();
+        });
+      };
+
+      rssBody?.querySelectorAll("[data-remove-rss]").forEach(bindRemoveButton);
+      rssBody?.querySelectorAll("[data-rss-insight-toggle]").forEach(bindInsightToggle);
+      addRssButton?.addEventListener("click", () => {
+        const row = document.createElement("tr");
+        row.className = "rss-source-row";
+        row.innerHTML = `
+          <td><input type="text" name="rss_feed_name" value=""></td>
+          <td><input type="text" name="rss_feed_url" value=""></td>
+          <td>
+            <input type="hidden" name="rss_feed_insight_enabled" value="true">
+            <label class="inline-check table-check">
+              <input type="checkbox" data-rss-insight-toggle checked>
+              <span>启用</span>
+            </label>
+          </td>
+          <td><select name="rss_feed_insight_source_type">${buildSourceTypeOptions()}</select></td>
+          <td><button class="icon-button" type="button" data-remove-rss title="删除数据源">×</button></td>
+        `;
+        rssBody.append(row);
+        bindRemoveButton(row.querySelector("[data-remove-rss]"));
+        bindInsightToggle(row.querySelector("[data-rss-insight-toggle]"));
+      });
+
+      const accordions = [...document.querySelectorAll("[data-report-item]")];
+      accordions.forEach((item) => {
+        item.addEventListener("toggle", () => {
+          if (!item.open) {
+            return;
+          }
+          accordions.forEach((other) => {
+            if (other !== item) {
+              other.open = false;
+            }
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

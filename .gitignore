@@ -1,0 +1,12 @@
+.DS_Store
+*.pyc
+__pycache__/
+.env
+.env.local
+.tools/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+data/
+output/

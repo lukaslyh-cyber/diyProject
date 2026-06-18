@@ -1,0 +1,37 @@
+database:
+  path: "data/insights.db"
+
+clustering:
+  event_time_window_days: 7
+  duplicate_similarity_threshold: 0.92
+  event_similarity_threshold: 0.78
+
+scoring:
+  weights:
+    novelty: 0.25
+    credibility: 0.25
+    impact: 0.30
+    relevance: 0.20
+
+topics:
+  core_topic_weights:
+    AI Coding: 1.2
+    Coding Agent: 1.3
+    Agentic Software Engineering: 1.3
+    AI Testing: 1.25
+    AI Code Review: 1.2
+    AI DevOps: 1.15
+    CI/CD Automation: 1.1
+    AI Requirement Engineering: 1.15
+    AI IDE: 1.2
+    Developer Tools: 1.0
+    Software Engineering Benchmark: 1.0
+    MCP: 0.9
+    General AI Model: 0.5
+    Funding News: 0.2
+
+alerts:
+  high_score_threshold: 85
+  tracked_topic_score_threshold: 70
+  topic_spike_change_rate: 0.5
+  source_failure_threshold: 5

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "article_001",
+    "title": "GitHub Copilot adds coding agent capabilities",
+    "url": "https://github.blog/example/copilot-coding-agent",
+    "source_name": "GitHub Blog",
+    "source_type": "official_blog",
+    "published_at": "2026-06-12T10:00:00",
+    "summary": "GitHub Copilot can now work on issues, modify code, run tests and create pull requests.",
+    "content": "GitHub Copilot introduces coding agent capabilities for issue handling, code changes, tests and pull requests.",
+    "entities": ["GitHub", "Copilot", "Coding Agent"],
+    "keywords": ["coding agent", "issue", "pull request", "test"]
+  },
+  {
+    "id": "article_002",
+    "title": "Developers test GitHub Copilot coding agent on real issues",
+    "url": "https://developer.example.com/copilot-agent-test",
+    "source_name": "Developer Blog",
+    "source_type": "developer_blog",
+    "published_at": "2026-06-13T12:00:00",
+    "summary": "A developer tested Copilot coding agent on repository issues and evaluated its pull requests.",
+    "content": "The developer tested the new coding agent on real issues and reviewed generated pull requests and tests.",
+    "entities": ["GitHub", "Copilot"],
+    "keywords": ["coding agent", "pull request", "test", "repository"]
+  },
+  {
+    "id": "article_003",
+    "title": "New AI testing tool generates unit tests from requirements",
+    "url": "https://example.com/ai-testing-requirements",
+    "source_name": "Tech Media",
+    "source_type": "tech_media",
+    "published_at": "2026-06-14T09:00:00",
+    "summary": "A new AI testing tool generates unit tests from requirement descriptions.",
+    "content": "The tool connects requirement engineering with unit test generation for software teams.",
+    "entities": ["AI Testing"],
+    "keywords": ["test generation", "unit test", "requirements"]
+  }
+]
